@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitTube — GitHub Video Player</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            yt: {
+              bg: '#0f0f0f',
+              surface: '#272727',
+              surfaceHover: '#3f3f3f',
+              text: '#f1f1f1',
+              muted: '#aaaaaa',
+              red: '#ff0000',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0f0f0f;
+      color: #f1f1f1;
+      font-family: 'Inter', sans-serif;
+    }
+    /* Hide scrollbar for horizontal category chips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Custom subtle scrollbar for playlists */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f0f0f;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3f3f3f;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #555555;
+    }
+  </style>
+</head>
+<body class="bg-[#0f0f0f] text-[#f1f1f1] min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- ==================== TOP NAVBAR ==================== -->
+  <header class="sticky top-0 z-40 bg-[#0f0f0f]/95 backdrop-blur-md h-14 px-3 sm:px-4 flex items-center justify-between gap-2 border-b border-[#272727]/60">
+    <!-- Left: Hamburger & Logo -->
+    <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+      <button id="sidebarToggleBtn" aria-label="Toggle Menu" class="p-2 rounded-full hover:bg-[#272727] transition-colors">
+        <svg class="w-6 h-6 text-[#f1f1f1]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+        </svg>
+      </button>
+      <a href="#" id="logoHomeBtn" class="flex items-center gap-1.5 group">
+        <div class="w-8 h-6 bg-[#ff0000] rounded-lg flex items-center justify-center shadow-sm group-hover:brightness-110 transition">
+          <svg class="w-3.5 h-3.5 text-white fill-current ml-0.5" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+        </div>
+        <span class="text-lg font-bold tracking-tight text-[#f1f1f1]">GitTube</span>
+        <span class="text-[10px] text-[#aaaaaa] font-medium -mt-2 hidden sm:inline">GH</span>
+      </a>
+    </div>
+
+    <!-- Center: Search Bar -->
+    <div class="flex-1 max-w-2xl mx-2 sm:mx-4">
+      <div class="flex items-center w-full">
+        <div class="flex items-center w-full bg-[#121212] border border-[#303030] focus-within:border-blue-500 rounded-l-full px-4 py-1.5">
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Search videos..."
+            class="w-full bg-transparent text-sm text-[#f1f1f1] placeholder-[#aaaaaa] focus:outline-none"
+          />
+          <button id="clearSearchBtn" class="hidden text-[#aaaaaa] hover:text-white ml-1" title="Clear">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <button id="searchBtn" aria-label="Search" class="bg-[#272727] hover:bg-[#3f3f3f] border border-l-0 border-[#303030] rounded-r-full px-4 sm:px-5 py-1.5 transition-colors flex items-center justify-center">
+          <svg class="w-5 h-5 text-[#f1f1f1]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Right: GitHub Repo Button -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="openRepoModalBtn" class="flex items-center gap-2 bg-[#272727] hover:bg-[#3f3f3f] text-[#f1f1f1] text-xs sm:text-sm font-medium px-3 sm:px-4 py-2 rounded-full transition-colors border border-[#3f3f3f]/60">
+        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+        </svg>
+        <span class="hidden sm:inline">GitHub Repo</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN SHELL ==================== -->
+  <div class="flex flex-1 relative">
+
+    <!-- LEFT SIDEBAR -->
+    <aside id="leftSidebar" class="fixed md:sticky top-14 left-0 z-30 h-[calc(100vh-3.5rem)] w-56 bg-[#0f0f0f] border-r border-[#272727]/60 px-2 py-3 flex flex-col gap-1 transition-transform duration-200 -translate-x-full md:translate-x-0 shrink-0 overflow-y-auto">
+      <button data-nav="home" class="nav-item flex items-center gap-4 px-3 py-2.5 rounded-xl bg-[#272727] text-[#f1f1f1] text-sm font-medium transition-colors">
+        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        <span>Home</span>
+      </button>
+      <button data-nav="shorts" class="nav-item flex items-center gap-4 px-3 py-2.5 rounded-xl hover:bg-[#272727] text-[#f1f1f1] text-sm font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <span>Shorts</span>
+      </button>
+      <button data-nav="subscriptions" class="nav-item flex items-center gap-4 px-3 py-2.5 rounded-xl hover:bg-[#272727] text-[#f1f1f1] text-sm font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        <span>Subscriptions</span>
+      </button>
+
+      <div class="my-2 border-t border-[#272727]"></div>
+      <div class="px-3 py-1 text-xs font-semibold text-[#aaaaaa] uppercase tracking-wider">You</div>
+
+      <button data-nav="history" class="nav-item flex items-center gap-4 px-3 py-2.5 rounded-xl hover:bg-[#272727] text-[#f1f1f1] text-sm font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>History</span>
+      </button>
+      <button data-nav="playlists" class="nav-item flex items-center gap-4 px-3 py-2.5 rounded-xl hover:bg-[#272727] text-[#f1f1f1] text-sm font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h10m-10 4h6"/></svg>
+        <span>Playlists</span>
+      </button>
+
+      <div class="mt-auto pt-4 px-3 text-[11px] text-[#aaaaaa] leading-relaxed">
+        <p id="sidebarRepoStatus" class="truncate">Source: Demo Videos</p>
+      </div>
+    </aside>
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-black/60 z-20 hidden md:hidden"></div>
+
+    <!-- ==================== CONTENT AREA ==================== -->
+    <main class="flex-1 min-w-0 p-3 sm:p-5">
+
+      <!-- HOME VIEW -->
+      <section id="homeView" class="block">
+        <!-- Category Chips -->
+        <div id="categoryChips" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-4 mb-2">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Status / Info Banner -->
+        <div id="repoBanner" class="hidden mb-4 px-4 py-2.5 rounded-xl bg-[#272727] text-xs sm:text-sm text-[#f1f1f1] flex items-center justify-between gap-2">
+          <span id="repoBannerText"></span>
+          <button id="resetDemoBtn" class="text-xs text-blue-400 hover:underline shrink-0">Reset to Demo</button>
+        </div>
+
+        <!-- Video Grid -->
+        <div id="videoGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-7">
+          <!-- Video cards injected by JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden py-20 text-center">
+          <p class="text-[#aaaaaa] text-base">No videos found matching your filter.</p>
+        </div>
+      </section>
+
+      <!-- WATCH VIEW -->
+      <section id="watchView" class="hidden">
+        <div class="flex flex-col lg:flex-row gap-6 max-w-[1600px] mx-auto">
+
+          <!-- Left Main Column (~68% on desktop) -->
+          <div class="w-full lg:w-[68%] flex flex-col">
+            <!-- 16:9 Video Player -->
+            <div class="w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-lg border border-[#272727]">
+              <video id="mainVideoPlayer" class="w-full h-full object-contain" controls autoplay playsinline></video>
+            </div>
+
+            <!-- Video Title -->
+            <h1 id="watchTitle" class="text-lg sm:text-xl font-bold text-[#f1f1f1] mt-3.5 leading-snug">
+              Video Title
+            </h1>
+
+            <!-- Channel & Actions Row -->
+            <div class="flex flex-wrap items-center justify-between gap-4 mt-3 pb-3 border-b border-[#272727]">
+              <!-- Channel Info -->
+              <div class="flex items-center gap-3">
+                <div id="watchAvatar" class="w-10 h-10 rounded-full bg-[#272727] flex items-center justify-center text-sm font-bold text-white shrink-0">
+                  GH
+                </div>
+                <div>
+                  <div id="watchChannel" class="text-sm font-semibold text-[#f1f1f1]">Channel Name</div>
+                  <div id="watchSubs" class="text-xs text-[#aaaaaa]">GitHub Repository</div>
+                </div>
+                <button id="subscribeBtn" class="ml-2 px-4 py-2 rounded-full bg-[#f1f1f1] text-[#0f0f0f] hover:bg-white/90 text-xs sm:text-sm font-semibold transition-colors">
+                  Subscribe
+                </button>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="flex items-center gap-2 flex-wrap">
+                <!-- Like / Dislike -->
+                <div class="flex items-center bg-[#272727] rounded-full overflow-hidden">
+                  <button id="likeBtn" class="flex items-center gap-1.5 px-3.5 py-2 hover:bg-[#3f3f3f] text-xs sm:text-sm font-medium transition-colors border-r border-[#3f3f3f]">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3H14zM7 22H4a2 2 0 01-2-2v-7a2 2 0 012-2h3"/></svg>
+                    <span id="likeCount">1.2K</span>
+                  </button>
+                  <button id="dislikeBtn" class="px-3.5 py-2 hover:bg-[#3f3f3f] text-xs sm:text-sm font-medium transition-colors" title="Dislike">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 15v4a3 3 0 003 3l4-9V2H5.72a2 2 0 00-2 1.7l-1.38 9a2 2 0 002 2.3H10zM17 2h3a2 2 0 012 2v7a2 2 0 01-2 2h-3"/></svg>
+                  </button>
+                </div>
+
+                <!-- Share -->
+                <button id="shareBtn" class="flex items-center gap-1.5 bg-[#272727] hover:bg-[#3f3f3f] px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium transition-colors">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+                  <span>Share</span>
+                </button>
+
+                <!-- Download -->
+                <a id="downloadBtn" href="#" download target="_blank" class="flex items-center gap-1.5 bg-[#272727] hover:bg-[#3f3f3f] px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium transition-colors">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                  <span>Download</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Expandable Description Box -->
+            <div id="descriptionBox" class="mt-3 bg-[#272727] hover:bg-[#2f2f2f] transition-colors rounded-xl p-3.5 cursor-pointer">
+              <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#f1f1f1]">
+                <span id="watchViews">12K views</span>
+                <span>•</span>
+                <span id="watchTime">2 days ago</span>
+                <span id="watchCategory" class="px-2 py-0.5 rounded-md bg-[#3f3f3f] text-xs font-normal">Tech</span>
+              </div>
+              <p id="watchDesc" class="mt-2 text-xs sm:text-sm text-[#f1f1f1]/90 line-clamp-2 break-all">
+                Video description and raw GitHub URL will appear here.
+              </p>
+              <button id="toggleDescBtn" class="mt-1.5 text-xs font-semibold text-[#aaaaaa] hover:text-white">
+                Show more
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Sidebar (~32% on desktop): Side Playlist -->
+          <div class="w-full lg:w-[32%] flex flex-col">
+            <!-- Playlist Filter Chips -->
+            <div class="flex items-center gap-2 mb-3">
+              <button data-playlist-filter="all" class="playlist-chip px-3 py-1.5 rounded-lg text-xs font-medium bg-[#f1f1f1] text-[#0f0f0f]">
+                All
+              </button>
+              <button data-playlist-filter="github" class="playlist-chip px-3 py-1.5 rounded-lg text-xs font-medium bg-[#272727] text-[#f1f1f1] hover:bg-[#3f3f3f]">
+                GitHub Playlist
+              </button>
+            </div>
+
+            <!-- Up Next List -->
+            <div class="bg-[#181818] border border-[#272727] rounded-2xl p-3 flex flex-col gap-2 max-h-[75vh] overflow-y-auto">
+              <div class="flex items-center justify-between px-1 pb-1 border-b border-[#272727]">
+                <span class="text-sm font-semibold text-[#f1f1f1]">Up Next</span>
+                <span id="playlistCount" class="text-xs text-[#aaaaaa]">0 videos</span>
+              </div>
+              <div id="sidePlaylist" class="flex flex-col gap-2.5 mt-1">
+                <!-- Playlist items injected by JS -->
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- SHORTS VIEW -->
+      <section id="shortsView" class="hidden h-[calc(100vh-5.5rem)] flex items-center justify-center relative">
+        <div class="flex items-center gap-4 h-full max-h-[820px]">
+          <!-- Vertical 9:16 Player Container -->
+          <div class="relative h-full aspect-[9/16] max-w-[92vw] bg-black rounded-2xl overflow-hidden shadow-2xl border border-[#272727] flex items-center justify-center">
+            <video id="shortsVideoPlayer" class="w-full h-full object-cover" loop playsinline controls></video>
+
+            <!-- Bottom Overlay Info -->
+            <div class="absolute bottom-0 left-0 right-14 p-4 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none">
+              <div class="flex items-center gap-2.5 mb-2">
+                <div id="shortsAvatar" class="w-8 h-8 rounded-full bg-[#272727] flex items-center justify-center text-xs font-bold text-white shrink-0">GH</div>
+                <span id="shortsChannel" class="text-sm font-semibold text-white drop-shadow">@channel</span>
+              </div>
+              <p id="shortsTitle" class="text-sm text-white/95 line-clamp-2 drop-shadow">Short Video Title</p>
+            </div>
+
+            <!-- Right Overlay Action Buttons -->
+            <div class="absolute bottom-5 right-3 flex flex-col items-center gap-4">
+              <button id="shortsLikeBtn" class="flex flex-col items-center gap-1 group">
+                <div class="w-11 h-11 rounded-full bg-[#272727]/80 hover:bg-[#3f3f3f] flex items-center justify-center text-white transition">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3H14zM7 22H4a2 2 0 01-2-2v-7a2 2 0 012-2h3"/></svg>
+                </div>
+                <span id="shortsLikeCount" class="text-[11px] font-medium text-white drop-shadow">1.2K</span>
+              </button>
+
+              <button id="shortsCommentBtn" class="flex flex-col items-center gap-1">
+                <div class="w-11 h-11 rounded-full bg-[#272727]/80 hover:bg-[#3f3f3f] flex items-center justify-center text-white transition">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                </div>
+                <span class="text-[11px] font-medium text-white drop-shadow">Comments</span>
+              </button>
+
+              <button id="shortsShareBtn" class="flex flex-col items-center gap-1">
+                <div class="w-11 h-11 rounded-full bg-[#272727]/80 hover:bg-[#3f3f3f] flex items-center justify-center text-white transition">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+                </div>
+                <span class="text-[11px] font-medium text-white drop-shadow">Share</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Up / Down Navigation Controls -->
+          <div class="hidden sm:flex flex-col gap-3">
+            <button id="shortsPrevBtn" title="Previous Short" class="w-12 h-12 rounded-full bg-[#272727] hover:bg-[#3f3f3f] flex items-center justify-center text-white transition shadow-lg">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+            </button>
+            <button id="shortsNextBtn" title="Next Short" class="w-12 h-12 rounded-full bg-[#272727] hover:bg-[#3f3f3f] flex items-center justify-center text-white transition shadow-lg">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== GITHUB REPO MODAL ==================== -->
+  <div id="repoModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#212121] border border-[#3f3f3f] rounded-2xl w-full max-w-md p-5 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold text-[#f1f1f1] flex items-center gap-2">
+          <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+          Load GitHub Videos
+        </h2>
+        <button id="closeRepoModalBtn" class="p-1.5 rounded-full hover:bg-[#3f3f3f] text-[#aaaaaa] hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="repoForm" class="flex flex-col gap-3.5">
+        <div>
+          <label class="block text-xs font-medium text-[#aaaaaa] mb-1">Repository (username/repo)</label>
+          <input id="repoInput" type="text" placeholder="e.g. octocat/videos" required
+            class="w-full bg-[#121212] border border-[#3f3f3f] focus:border-blue-500 rounded-xl px-3.5 py-2 text-sm text-[#f1f1f1] focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-[#aaaaaa] mb-1">Folder Path (optional)</label>
+            <input id="folderInput" type="text" placeholder="e.g. videos/2026"
+              class="w-full bg-[#121212] border border-[#3f3f3f] focus:border-blue-500 rounded-xl px-3.5 py-2 text-sm text-[#f1f1f1] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#aaaaaa] mb-1">Branch</label>
+            <input id="branchInput" type="text" value="main" placeholder="main"
+              class="w-full bg-[#121212] border border-[#3f3f3f] focus:border-blue-500 rounded-xl px-3.5 py-2 text-sm text-[#f1f1f1] focus:outline-none" />
+          </div>
+        </div>
+        <p class="text-[11px] text-[#aaaaaa]">
+          Fetches <code class="text-[#f1f1f1]">.mp4</code>, <code class="text-[#f1f1f1]">.webm</code>, and <code class="text-[#f1f1f1]">.mov</code> files from any public GitHub repository.
+        </p>
+        <div class="flex items-center justify-end gap-2 mt-2">
+          <button type="button" id="cancelRepoModalBtn" class="px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-[#272727] hover:bg-[#3f3f3f] text-[#f1f1f1]">
+            Cancel
+          </button>
+          <button type="submit" id="fetchRepoBtn" class="px-5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-[#ff0000] hover:bg-red-600 text-white transition-colors">
+            Load Videos
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-[#272727] text-[#f1f1f1] text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-xl border border-[#3f3f3f]">
+    Notification
+  </div>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    /**
+     * Hardcode your GitHub repository details here if you want the app
+     * to automatically load your repo on startup. Leave owner/repo empty
+     * to use the built-in demo videos by default.
+     */
+    const GITHUB_CONFIG = {
+      owner: '',
+      repo: '',
+      branch: 'main',
+      folder: ''
+    };
+
+    // Default 6 working sample videos (including 2 Shorts)
+    const DEMO_VIDEOS = [];
+
+    const CATEGORIES = ['All', 'Gaming', 'Music', 'Education', 'Shorts', 'Tech', 'Coding'];
+
+    // Application State
+    let state = {
+      videos: [...DEMO_VIDEOS],
+      filteredVideos: [...DEMO_VIDEOS],
+      activeCategory: 'All',
+      searchQuery: '',
+      currentVideo: null,
+      currentShortIndex: 0,
+      isGitHubSource: false,
+      repoLabel: 'Demo Videos',
+      playlistFilter: 'all',
+      likedIds: new Set(),
+      subscribedChannels: new Set(),
+      descExpanded: false
+    };
+
+    // DOM Elements
+    const homeView = document.getElementById('homeView');
+    const watchView = document.getElementById('watchView');
+    const shortsView = document.getElementById('shortsView');
+    const videoGrid = document.getElementById('videoGrid');
+    const emptyState = document.getElementById('emptyState');
+    const categoryChips = document.getElementById('categoryChips');
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const searchBtn = document.getElementById('searchBtn');
+    const leftSidebar = document.getElementById('leftSidebar');
+    const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+    const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
+    const logoHomeBtn = document.getElementById('logoHomeBtn');
+    const repoBanner = document.getElementById('repoBanner');
+    const repoBannerText = document.getElementById('repoBannerText');
+    const resetDemoBtn = document.getElementById('resetDemoBtn');
+    const sidebarRepoStatus = document.getElementById('sidebarRepoStatus');
+
+    // Watch View Elements
+    const mainVideoPlayer = document.getElementById('mainVideoPlayer');
+    const watchTitle = document.getElementById('watchTitle');
+    const watchAvatar = document.getElementById('watchAvatar');
+    const watchChannel = document.getElementById('watchChannel');
+    const watchSubs = document.getElementById('watchSubs');
+    const subscribeBtn = document.getElementById('subscribeBtn');
+    const likeBtn = document.getElementById('likeBtn');
+    const likeCount = document.getElementById('likeCount');
+    const shareBtn = document.getElementById('shareBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const descriptionBox = document.getElementById('descriptionBox');
+    const watchViews = document.getElementById('watchViews');
+    const watchTime = document.getElementById('watchTime');
+    const watchCategory = document.getElementById('watchCategory');
+    const watchDesc = document.getElementById('watchDesc');
+    const toggleDescBtn = document.getElementById('toggleDescBtn');
+    const sidePlaylist = document.getElementById('sidePlaylist');
+    const playlistCount = document.getElementById('playlistCount');
+
+    // Shorts View Elements
+    const shortsVideoPlayer = document.getElementById('shortsVideoPlayer');
+    const shortsAvatar = document.getElementById('shortsAvatar');
+    const shortsChannel = document.getElementById('shortsChannel');
+    const shortsTitle = document.getElementById('shortsTitle');
+    const shortsLikeBtn = document.getElementById('shortsLikeBtn');
+    const shortsLikeCount = document.getElementById('shortsLikeCount');
+    const shortsCommentBtn = document.getElementById('shortsCommentBtn');
+    const shortsShareBtn = document.getElementById('shortsShareBtn');
+    const shortsPrevBtn = document.getElementById('shortsPrevBtn');
+    const shortsNextBtn = document.getElementById('shortsNextBtn');
+
+    // Modal Elements
+    const repoModal = document.getElementById('repoModal');
+    const openRepoModalBtn = document.getElementById('openRepoModalBtn');
+    const closeRepoModalBtn = document.getElementById('closeRepoModalBtn');
+    const cancelRepoModalBtn = document.getElementById('cancelRepoModalBtn');
+    const repoForm = document.getElementById('repoForm');
+    const repoInput = document.getElementById('repoInput');
+    const folderInput = document.getElementById('folderInput');
+    const branchInput = document.getElementById('branchInput');
+    const fetchRepoBtn = document.getElementById('fetchRepoBtn');
+    const toastEl = document.getElementById('toast');
+
+    // ==================== UTILITIES ====================
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toastEl.classList.add('hidden');
+      }, 2800);
+    }
+
+    function formatFilenameToTitle(filename) {
+      return filename
+        .replace(/\.[^/.]+$/, '') // remove extension
+        .replace(/[_-]+/g, ' ')   // replace _ and - with spaces
+        .replace(/\b\w/g, c => c.toUpperCase()) // Title Case
+        .trim();
+    }
+
+    function formatNumber(num) {
+      if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+      if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+      return num.toString();
+    }
+
+    // ==================== RENDERING ====================
+    function renderCategoryChips() {
+      categoryChips.innerHTML = '';
+      CATEGORIES.forEach(cat => {
+        const isActive = state.activeCategory === cat;
+        const btn = document.createElement('button');
+        btn.className = `px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
+          isActive
+            ? 'bg-[#f1f1f1] text-[#0f0f0f]'
+            : 'bg-[#272727] text-[#f1f1f1] hover:bg-[#3f3f3f]'
+        }`;
+        btn.textContent = cat;
+        btn.addEventListener('click', () => {
+          if (cat === 'Shorts') {
+            showShortsView();
+            return;
+          }
+          state.activeCategory = cat;
+          applyFilters();
+          renderCategoryChips();
+        });
+        categoryChips.appendChild(btn);
+      });
+    }
+
+    function applyFilters() {
+      const q = state.searchQuery.toLowerCase().trim();
+      state.filteredVideos = state.videos.filter(v => {
+        const matchesCat = state.activeCategory === 'All' || v.category.toLowerCase() === state.activeCategory.toLowerCase();
+        const matchesQuery = !q || v.title.toLowerCase().includes(q) || v.channel.toLowerCase().includes(q) || v.category.toLowerCase().includes(q);
+        return matchesCat && matchesQuery;
+      });
+      renderVideoGrid();
+    }
+
+    function renderVideoGrid() {
+      videoGrid.innerHTML = '';
+      if (state.filteredVideos.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      state.filteredVideos.forEach(video => {
+        const card = document.createElement('div');
+        card.className = 'group cursor-pointer flex flex-col';
+        card.addEventListener('click', () => openWatchView(video.id));
+
+        const thumbHtml = video.thumbnail
+          ? `<img src="${video.thumbnail}" alt="${video.title}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+             <div class="hidden w-full h-full bg-[#181818] items-center justify-center text-[#aaaaaa] text-xs">Video Preview</div>`
+          : `<video src="${video.url}#t=1" preload="metadata" muted class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"></video>`;
+
+        card.innerHTML = `
+          <div class="relative w-full aspect-video bg-[#272727] rounded-xl overflow-hidden">
+            ${thumbHtml}
+            <span class="absolute bottom-2 right-2 bg-black/80 text-white text-[11px] font-semibold px-1.5 py-0.5 rounded">
+              ${video.duration || 'HD'}
+            </span>
+          </div>
+          <div class="flex gap-3 mt-3 pr-2">
+            <div class="w-9 h-9 rounded-full bg-[#272727] flex items-center justify-center text-xs font-bold text-white shrink-0">
+              ${video.avatar}
+            </div>
+            <div class="flex flex-col min-w-0">
+              <h3 class="text-sm sm:text-[15px] font-semibold text-[#f1f1f1] leading-snug line-clamp-2 group-hover:text-white">
+                ${video.title}
+              </h3>
+              <p class="text-xs text-[#aaaaaa] mt-1 truncate">${video.channel}</p>
+              <p class="text-xs text-[#aaaaaa]">${video.views} • ${video.uploaded}</p>
+            </div>
+          </div>
+        `;
+        videoGrid.appendChild(card);
+      });
+    }
+
+    // ==================== WATCH VIEW ====================
+    function openWatchView(videoId) {
+      const video = state.videos.find(v => v.id === videoId);
+      if (!video) return;
+
+      shortsVideoPlayer.pause();
+      shortsView.classList.add('hidden');
+      state.currentVideo = video;
+      homeView.classList.add('hidden');
+      watchView.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // Update player
+      mainVideoPlayer.src = video.url;
+      mainVideoPlayer.play().catch(() => {});
+
+      // Update metadata
+      watchTitle.textContent = video.title;
+      watchAvatar.textContent = video.avatar;
+      watchChannel.textContent = video.channel;
+      watchSubs.textContent = state.isGitHubSource ? state.repoLabel : '1.08M subscribers';
+      watchViews.textContent = video.views;
+      watchTime.textContent = video.uploaded;
+      watchCategory.textContent = video.category;
+      watchDesc.textContent = video.description || `Source URL: ${video.url}`;
+      downloadBtn.href = video.url;
+
+      // Reset description expansion
+      state.descExpanded = false;
+      watchDesc.classList.add('line-clamp-2');
+      toggleDescBtn.textContent = 'Show more';
+
+      // Like & Subscribe state
+      updateLikeUI();
+      updateSubscribeUI();
+
+      // Render Side Playlist
+      renderSidePlaylist();
+    }
+
+    function showHomeView() {
+      mainVideoPlayer.pause();
+      mainVideoPlayer.removeAttribute('src');
+      shortsVideoPlayer.pause();
+      shortsVideoPlayer.removeAttribute('src');
+      watchView.classList.add('hidden');
+      shortsView.classList.add('hidden');
+      homeView.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== SHORTS VIEW ====================
+    function getShortsList() {
+      const shorts = state.videos.filter(v => v.isShort || v.category === 'Shorts' || v.title.toLowerCase().includes('short'));
+      return shorts.length > 0 ? shorts : state.videos;
+    }
+
+    function showShortsView() {
+      mainVideoPlayer.pause();
+      mainVideoPlayer.removeAttribute('src');
+      homeView.classList.add('hidden');
+      watchView.classList.add('hidden');
+      shortsView.classList.remove('hidden');
+      state.currentShortIndex = 0;
+      loadShortAtIndex(0);
+    }
+
+    function loadShortAtIndex(idx) {
+      const shorts = getShortsList();
+      if (shorts.length === 0) return;
+      state.currentShortIndex = (idx + shorts.length) % shorts.length;
+      const video = shorts[state.currentShortIndex];
+
+      shortsVideoPlayer.src = video.url;
+      shortsVideoPlayer.play().catch(() => {});
+      shortsAvatar.textContent = video.avatar;
+      shortsChannel.textContent = `@${video.channel.replace(/\s+/g, '')}`;
+      shortsTitle.textContent = video.title;
+      shortsLikeCount.textContent = formatNumber((video.likes || 100) + (state.likedIds.has(video.id) ? 1 : 0));
+      shortsLikeBtn.classList.toggle('text-blue-400', state.likedIds.has(video.id));
+    }
+
+    shortsPrevBtn.addEventListener('click', () => loadShortAtIndex(state.currentShortIndex - 1));
+    shortsNextBtn.addEventListener('click', () => loadShortAtIndex(state.currentShortIndex + 1));
+
+    shortsLikeBtn.addEventListener('click', () => {
+      const shorts = getShortsList();
+      const video = shorts[state.currentShortIndex];
+      if (!video) return;
+      if (state.likedIds.has(video.id)) {
+        state.likedIds.delete(video.id);
+      } else {
+        state.likedIds.add(video.id);
+      }
+      shortsLikeCount.textContent = formatNumber((video.likes || 100) + (state.likedIds.has(video.id) ? 1 : 0));
+      shortsLikeBtn.classList.toggle('text-blue-400', state.likedIds.has(video.id));
+    });
+
+    shortsCommentBtn.addEventListener('click', () => showToast('Comments are disabled for repo videos.'));
+    shortsShareBtn.addEventListener('click', () => {
+      const shorts = getShortsList();
+      const video = shorts[state.currentShortIndex];
+      if (!video) return;
+      const tempInput = document.createElement('input');
+      tempInput.value = video.url;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast('Short link copied to clipboard!');
+      } catch (err) {
+        showToast('Could not copy link.');
+      }
+      document.body.removeChild(tempInput);
+    });
+
+    descriptionBox.addEventListener('click', () => {
+      state.descExpanded = !state.descExpanded;
+      watchDesc.classList.toggle('line-clamp-2', !state.descExpanded);
+      toggleDescBtn.textContent = state.descExpanded ? 'Show less' : 'Show more';
+    });
+
+    // Search
+    function handleSearch() {
+      state.searchQuery = searchInput.value;
+      clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+      if (!homeView.classList.contains('hidden')) {
+        applyFilters();
+      } else {
+        showHomeView();
+        applyFilters();
+      }
+    }
+    searchInput.addEventListener('input', handleSearch);
+    searchBtn.addEventListener('click', handleSearch);
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      handleSearch();
+    });
+
+    // Sidebar Toggle (Mobile & Desktop)
+    function toggleSidebar() {
+      const isHiddenOnMobile = leftSidebar.classList.contains('-translate-x-full');
+      if (window.innerWidth < 768) {
+        leftSidebar.classList.toggle('-translate-x-full', !isHiddenOnMobile);
+        sidebarBackdrop.classList.toggle('hidden', !isHiddenOnMobile);
+      } else {
+        leftSidebar.classList.toggle('hidden');
+      }
+    }
+    sidebarToggleBtn.addEventListener('click', toggleSidebar);
+    sidebarBackdrop.addEventListener('click', toggleSidebar);
+    logoHomeBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      showHomeView();
+    });
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nav = btn.getAttribute('data-nav');
+        if (nav === 'shorts') {
+          showShortsView();
+        } else {
+          showHomeView();
+        }
+        if (window.innerWidth < 768) toggleSidebar();
+      });
+    });
+
+    // Playlist filter chips
+    document.querySelectorAll('.playlist-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.playlist-chip').forEach(c => {
+          c.className = 'playlist-chip px-3 py-1.5 rounded-lg text-xs font-medium bg-[#272727] text-[#f1f1f1] hover:bg-[#3f3f3f]';
+        });
+        chip.className = 'playlist-chip px-3 py-1.5 rounded-lg text-xs font-medium bg-[#f1f1f1] text-[#0f0f0f]';
+      });
+    });
+
+    // ==================== GITHUB API LOADER ====================
+    function detectGitHubPagesRepo() {
+      const host = window.location.hostname;
+      if (host.endsWith('.github.io')) {
+        const owner = host.replace('.github.io', '');
+        const pathParts = window.location.pathname.split('/').filter(Boolean);
+        const repo = pathParts.length > 0 ? pathParts[0] : `${owner}.github.io`;
+        return { owner, repo, branch: 'main' };
+      }
+      return null;
+    }
+
+    async function fetchFolderContents(owner, repo, branch, folder) {
+      const cleanFolder = folder.replace(/^\/+|\/+$/g, '');
+      const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${cleanFolder}${branch ? `?ref=${branch}` : ''}`;
+      const res = await fetch(apiUrl);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data.map(f => ({ ...f, _folder: cleanFolder })) : [];
+    }
+
+    async function loadFromGitHub(owner, repo, branch = 'main', folder = '') {
+      const cleanFolder = folder.replace(/^\/+|\/+$/g, '');
+      fetchRepoBtn.disabled = true;
+      fetchRepoBtn.textContent = 'Loading...';
+
+      try {
+        let files = [];
+        if (cleanFolder) {
+          files = await fetchFolderContents(owner, repo, branch, cleanFolder);
+        } else {
+          // Scan root, videos/, and shorts/ folders automatically
+          const [rootFiles, videoFolderFiles, shortsFolderFiles] = await Promise.all([
+            fetchFolderContents(owner, repo, branch, ''),
+            fetchFolderContents(owner, repo, branch, 'videos'),
+            fetchFolderContents(owner, repo, branch, 'shorts')
+          ]);
+          files = [...rootFiles, ...videoFolderFiles, ...shortsFolderFiles];
+        }
+
+        const videoExts = ['.mp4', '.webm', '.mov'];
+        const imageExts = ['.jpg', '.jpeg', '.png', '.webp'];
+
+        const imageMap = {};
+        files.forEach(f => {
+          if (f.type === 'file' && imageExts.some(ext => f.name.toLowerCase().endsWith(ext))) {
+            const base = f.name.replace(/\.[^/.]+$/, '').toLowerCase();
+            imageMap[base] = f.download_url;
+          }
+        });
+
+        const videoFiles = files.filter(f =>
+          f.type === 'file' && videoExts.some(ext => f.name.toLowerCase().endsWith(ext))
+        );
+
+        if (videoFiles.length === 0) {
+          throw new Error('No .mp4, .webm, or .mov files found in this repository.');
+        }
+
+        const loadedVideos = videoFiles.map((f, idx) => {
+          const baseName = f.name.replace(/\.[^/.]+$/, '').toLowerCase();
+          const isShort = f._folder === 'shorts' || baseName.includes('short');
+          return {
+            id: `gh-${idx}-${f.sha.slice(0, 7)}`,
+            title: formatFilenameToTitle(f.name),
+            url: f.download_url,
+            thumbnail: imageMap[baseName] || '',
+            duration: isShort ? '0:60' : 'HD',
+            channel: `${owner}/${repo}`,
+            avatar: owner.slice(0, 2).toUpperCase(),
+            views: `${(f.size / (1024 * 1024)).toFixed(1)} MB`,
+            uploaded: branch,
+            category: isShort ? 'Shorts' : 'Tech',
+            isShort,
+            likes: 120 + idx * 15,
+            description: `Hosted on GitHub: ${f.html_url}\nRaw URL: ${f.download_url}`
+          };
+        });
+
+        state.videos = loadedVideos;
+        state.isGitHubSource = true;
+        state.repoLabel = `${owner}/${repo}${cleanFolder ? '/' + cleanFolder : ''}`;
+        sidebarRepoStatus.textContent = `Repo: ${owner}/${repo}`;
+        repoBannerText.textContent = `Loaded ${loadedVideos.length} videos from ${state.repoLabel}`;
+        repoBanner.classList.remove('hidden');
+
+        applyFilters();
+        closeModal();
+        showHomeView();
+        showToast(`Loaded ${loadedVideos.length} videos from GitHub!`);
+      } catch (err) {
+        showToast(err.message || 'Failed to load GitHub repository.');
+      } finally {
+        fetchRepoBtn.disabled = false;
+        fetchRepoBtn.textContent = 'Load Videos';
+      }
+    }
+
+    // Modal Controls
+    function openModal() {
+      repoModal.classList.remove('hidden');
+      repoModal.classList.add('flex');
+    }
+    function closeModal() {
+      repoModal.classList.add('hidden');
+      repoModal.classList.remove('flex');
+    }
+
+    openRepoModalBtn.addEventListener('click', openModal);
+    closeRepoModalBtn.addEventListener('click', closeModal);
+    cancelRepoModalBtn.addEventListener('click', closeModal);
+    repoModal.addEventListener('click', (e) => {
+      if (e.target === repoModal) closeModal();
+    });
+
+    repoForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const repoVal = repoInput.value.trim();
+      const parts = repoVal.split('/').filter(Boolean);
+      if (parts.length !== 2) {
+        showToast('Please enter repository as username/repo');
+        return;
+      }
+      loadFromGitHub(parts[0], parts[1], branchInput.value.trim() || 'main', folderInput.value.trim());
+    });
+
+    resetDemoBtn.addEventListener('click', () => {
+      state.videos = [...DEMO_VIDEOS];
+      state.isGitHubSource = false;
+      state.repoLabel = 'Demo Videos';
+      sidebarRepoStatus.textContent = 'Source: Demo Videos';
+      repoBanner.classList.add('hidden');
+      applyFilters();
+      showToast('Reset to demo videos.');
+    });
+
+    // ==================== INITIALIZATION ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderCategoryChips();
+      applyFilters();
+
+      // 1. Auto-load if GITHUB_CONFIG is populated
+      if (GITHUB_CONFIG.owner && GITHUB_CONFIG.repo) {
+        loadFromGitHub(GITHUB_CONFIG.owner, GITHUB_CONFIG.repo, GITHUB_CONFIG.branch, GITHUB_CONFIG.folder);
+      } else {
+        // 2. Otherwise auto-detect GitHub Pages URL (username.github.io/repo)
+        const detected = detectGitHubPagesRepo();
+        if (detected) {
+          loadFromGitHub(detected.owner, detected.repo, detected.branch, '');
+        }
+      }
+    });
+  </script>
+</body>
+</html>
