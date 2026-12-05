@@ -61,9 +61,98 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #555555;
     }
+    /* Animated ambient background glow */
+    @keyframes ambientShift {
+      0% {
+        transform: translate(0%, 0%) scale(1);
+      }
+      50% {
+        transform: translate(6%, 4%) scale(1.12);
+      }
+      100% {
+        transform: translate(0%, 0%) scale(1);
+      }
+    }
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .ambient-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(95px);
+      opacity: 0.14;
+      animation: ambientShift 14s ease-in-out infinite;
+    }
+    .ambient-orb-1 {
+      width: 360px;
+      height: 360px;
+      top: -80px;
+      right: -60px;
+      background: radial-gradient(circle, #ff0000 0%, transparent 70%);
+    }
+    .ambient-orb-2 {
+      width: 420px;
+      height: 420px;
+      bottom: -120px;
+      left: 10%;
+      background: radial-gradient(circle, #2563eb 0%, transparent 70%);
+      animation-delay: -6s;
+    }
+    /* Tactile button animations */
+    button, a[download] {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+    }
+    button:active, a[download]:active {
+      transform: scale(0.95);
+    }
+    @keyframes pulseRing {
+      0% {
+        transform: scale(0.92);
+        opacity: 0.7;
+      }
+      70% {
+        transform: scale(1.22);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.22);
+        opacity: 0;
+      }
+    }
+    .loader-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 0, 0, 0.55);
+      animation: pulseRing 1.6s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
   </style>
 </head>
 <body class="bg-[#0f0f0f] text-[#f1f1f1] min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Animated Ambient Background -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb ambient-orb-1"></div>
+    <div class="ambient-orb ambient-orb-2"></div>
+  </div>
+
+  <!-- Loading Screen Overlay -->
+  <div id="loadingScreen" class="fixed inset-0 z-50 bg-[#0f0f0f] flex flex-col items-center justify-center gap-4 transition-opacity duration-300">
+    <div class="relative loader-pulse w-14 h-12 bg-[#ff0000] rounded-2xl flex items-center justify-center shadow-lg">
+      <svg class="w-6 h-6 text-white fill-current ml-0.5" viewBox="0 0 24 24">
+        <path d="M8 5v14l11-7z"/>
+      </svg>
+    </div>
+    <div class="flex flex-col items-center gap-1 text-center px-4">
+      <span class="text-base font-bold tracking-tight text-[#f1f1f1]">GitTube</span>
+      <span id="loadingScreenText" class="text-xs text-[#aaaaaa]">Loading videos...</span>
+    </div>
+  </div>
 
   <!-- ==================== TOP NAVBAR ==================== -->
   <header class="sticky top-0 z-40 bg-[#0f0f0f]/95 backdrop-blur-md h-14 px-3 sm:px-4 flex items-center justify-between gap-2 border-b border-[#272727]/60">
@@ -121,7 +210,7 @@
   </header>
 
   <!-- ==================== MAIN SHELL ==================== -->
-  <div class="flex flex-1 relative">
+  <div class="flex flex-1 relative z-10">
 
     <!-- LEFT SIDEBAR -->
     <aside id="leftSidebar" class="fixed md:sticky top-14 left-0 z-30 h-[calc(100vh-3.5rem)] w-56 bg-[#0f0f0f] border-r border-[#272727]/60 px-2 py-3 flex flex-col gap-1 transition-transform duration-200 -translate-x-full md:translate-x-0 shrink-0 overflow-y-auto">
@@ -409,12 +498,10 @@
       folder: ''
     };
 
-    // Default 6 working sample videos (including 2 Shorts)
     const DEMO_VIDEOS = [];
 
     const CATEGORIES = ['All', 'Gaming', 'Music', 'Education', 'Shorts', 'Tech', 'Coding'];
 
-    // Application State
     let state = {
       videos: [...DEMO_VIDEOS],
       filteredVideos: [...DEMO_VIDEOS],
@@ -481,7 +568,7 @@
     const shortsPrevBtn = document.getElementById('shortsPrevBtn');
     const shortsNextBtn = document.getElementById('shortsNextBtn');
 
-    // Modal Elements
+    // Modal & UI Elements
     const repoModal = document.getElementById('repoModal');
     const openRepoModalBtn = document.getElementById('openRepoModalBtn');
     const closeRepoModalBtn = document.getElementById('closeRepoModalBtn');
@@ -492,8 +579,25 @@
     const branchInput = document.getElementById('branchInput');
     const fetchRepoBtn = document.getElementById('fetchRepoBtn');
     const toastEl = document.getElementById('toast');
+    const loadingScreen = document.getElementById('loadingScreen');
+    const loadingScreenText = document.getElementById('loadingScreenText');
 
     // ==================== UTILITIES ====================
+    function setLoadingScreen(visible, text = 'Loading videos...') {
+      if (!loadingScreen) return;
+      loadingScreenText.textContent = text;
+      if (visible) {
+        loadingScreen.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+      } else {
+        loadingScreen.classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => {
+          if (loadingScreen.classList.contains('opacity-0')) {
+            loadingScreen.classList.add('hidden');
+          }
+        }, 300);
+      }
+    }
+
     function showToast(message) {
       toastEl.textContent = message;
       toastEl.classList.remove('hidden');
@@ -505,9 +609,9 @@
 
     function formatFilenameToTitle(filename) {
       return filename
-        .replace(/\.[^/.]+$/, '') // remove extension
-        .replace(/[_-]+/g, ' ')   // replace _ and - with spaces
-        .replace(/\b\w/g, c => c.toUpperCase()) // Title Case
+        .replace(/\.[^/.]+$/, '')
+        .replace(/[_-]+/g, ' ')
+        .replace(/\b\w/g, c => c.toUpperCase())
         .trim();
     }
 
@@ -606,11 +710,9 @@
       watchView.classList.remove('hidden');
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
-      // Update player
       mainVideoPlayer.src = video.url;
       mainVideoPlayer.play().catch(() => {});
 
-      // Update metadata
       watchTitle.textContent = video.title;
       watchAvatar.textContent = video.avatar;
       watchChannel.textContent = video.channel;
@@ -621,16 +723,12 @@
       watchDesc.textContent = video.description || `Source URL: ${video.url}`;
       downloadBtn.href = video.url;
 
-      // Reset description expansion
       state.descExpanded = false;
       watchDesc.classList.add('line-clamp-2');
       toggleDescBtn.textContent = 'Show more';
 
-      // Like & Subscribe state
       updateLikeUI();
       updateSubscribeUI();
-
-      // Render Side Playlist
       renderSidePlaylist();
     }
 
@@ -657,7 +755,7 @@
 
       list.forEach(video => {
         const item = document.createElement('div');
-        item.className = 'flex gap-2.5 cursor-pointer group p-1.5 rounded-xl hover:bg-[#272727] transition-colors';
+        item.className = 'flex gap-2.5 cursor-pointer group p-1.5 rounded-xl hover:bg-[#272727] transition-all duration-150 active:scale-[0.98]';
         item.addEventListener('click', () => openWatchView(video.id));
 
         const thumbHtml = video.thumbnail
@@ -869,80 +967,99 @@
       return null;
     }
 
-    async function fetchFolderContents(owner, repo, branch, folder) {
-      const cleanFolder = folder.replace(/^\/+|\/+$/g, '');
-      const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${cleanFolder}${branch ? `?ref=${branch}` : ''}`;
-      const res = await fetch(apiUrl);
-      if (!res.ok) {
-        if (res.status === 403) {
-          throw new Error('GitHub API rate limit exceeded. Please try again later.');
-        }
-        if (res.status === 404 && cleanFolder === '') {
-          throw new Error('Repository not found or Private. Check branch/visibility.');
-        }
-        return [];
-      }
-      const data = await res.json();
-      return Array.isArray(data) ? data.map(f => ({ ...f, _folder: cleanFolder })) : [];
-    }
-
     async function loadFromGitHub(owner, repo, branch = 'main', folder = '') {
       const cleanFolder = folder.replace(/^\/+|\/+$/g, '');
+      const cacheKey = `gittube_cache_${owner}_${repo}_${branch}_${cleanFolder}`;
       fetchRepoBtn.disabled = true;
       fetchRepoBtn.textContent = 'Loading...';
+      setLoadingScreen(true, `Fetching ${owner}/${repo}...`);
 
       try {
-        let files = [];
-        if (cleanFolder) {
-          files = await fetchFolderContents(owner, repo, branch, cleanFolder);
-        } else {
-          // Scan root, videos/, and shorts/ folders automatically
-          const [rootFiles, videoFolderFiles, shortsFolderFiles] = await Promise.all([
-            fetchFolderContents(owner, repo, branch, ''),
-            fetchFolderContents(owner, repo, branch, 'videos'),
-            fetchFolderContents(owner, repo, branch, 'shorts')
-          ]);
-          files = [...rootFiles, ...videoFolderFiles, ...shortsFolderFiles];
-        }
+        let loadedVideos = null;
 
-        const videoExts = ['.mp4', '.webm', '.mov'];
-        const imageExts = ['.jpg', '.jpeg', '.png', '.webp'];
-
-        const imageMap = {};
-        files.forEach(f => {
-          if (f.type === 'file' && imageExts.some(ext => f.name.toLowerCase().endsWith(ext))) {
-            const base = f.name.replace(/\.[^/.]+$/, '').toLowerCase();
-            imageMap[base] = f.download_url;
+        try {
+          const cached = localStorage.getItem(cacheKey);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Date.now() - parsed.timestamp < 15 * 60 * 1000 && Array.isArray(parsed.videos)) {
+              loadedVideos = parsed.videos;
+            }
           }
-        });
+        } catch (e) {}
 
-        const videoFiles = files.filter(f =>
-          f.type === 'file' && videoExts.some(ext => f.name.toLowerCase().endsWith(ext))
-        );
+        if (!loadedVideos) {
+          const treeUrl = `https://api.github.com/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`;
+          const res = await fetch(treeUrl);
+          if (!res.ok) {
+            if (res.status === 403) {
+              throw new Error('GitHub API rate limit exceeded. Please try again later.');
+            }
+            if (res.status === 404) {
+              throw new Error('Repository or branch not found (or Private).');
+            }
+            throw new Error(`GitHub API error: ${res.status}`);
+          }
 
-        if (videoFiles.length === 0) {
-          throw new Error('No .mp4, .webm, or .mov files found in this repository.');
+          const data = await res.json();
+          const tree = Array.isArray(data.tree) ? data.tree : [];
+
+          const videoExts = ['.mp4', '.webm', '.mov'];
+          const imageExts = ['.jpg', '.jpeg', '.png', '.webp'];
+
+          const relevantFiles = tree.filter(item => {
+            if (item.type !== 'blob') return false;
+            if (cleanFolder) {
+              return item.path.startsWith(cleanFolder + '/');
+            }
+            const parts = item.path.split('/');
+            return parts.length === 1 || (parts.length === 2 && (parts[0] === 'videos' || parts[0] === 'shorts'));
+          });
+
+          const imageMap = {};
+          relevantFiles.forEach(f => {
+            const fileName = f.path.split('/').pop();
+            if (imageExts.some(ext => fileName.toLowerCase().endsWith(ext))) {
+              const base = fileName.replace(/\.[^/.]+$/, '').toLowerCase();
+              imageMap[base] = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${f.path}`;
+            }
+          });
+
+          const videoFiles = relevantFiles.filter(f => {
+            const fileName = f.path.split('/').pop();
+            return videoExts.some(ext => fileName.toLowerCase().endsWith(ext));
+          });
+
+          if (videoFiles.length === 0) {
+            throw new Error('No .mp4, .webm, or .mov files found in this repository.');
+          }
+
+          loadedVideos = videoFiles.map((f, idx) => {
+            const fileName = f.path.split('/').pop();
+            const folderName = f.path.includes('/') ? f.path.split('/')[0] : '';
+            const baseName = fileName.replace(/\.[^/.]+$/, '').toLowerCase();
+            const isShort = folderName === 'shorts' || baseName.includes('short');
+            const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${f.path}`;
+            return {
+              id: `gh-${idx}-${f.sha.slice(0, 7)}`,
+              title: formatFilenameToTitle(fileName),
+              url: rawUrl,
+              thumbnail: imageMap[baseName] || '',
+              duration: isShort ? '0:60' : 'HD',
+              channel: `${owner}/${repo}`,
+              avatar: owner.slice(0, 2).toUpperCase(),
+              views: f.size ? `${(f.size / (1024 * 1024)).toFixed(1)} MB` : 'HD',
+              uploaded: branch,
+              category: isShort ? 'Shorts' : 'Tech',
+              isShort,
+              likes: 120 + idx * 15,
+              description: `Hosted on GitHub: https://github.com/${owner}/${repo}/blob/${branch}/${f.path}\nRaw URL: ${rawUrl}`
+            };
+          });
+
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), videos: loadedVideos }));
+          } catch (e) {}
         }
-
-        const loadedVideos = videoFiles.map((f, idx) => {
-          const baseName = f.name.replace(/\.[^/.]+$/, '').toLowerCase();
-          const isShort = f._folder === 'shorts' || baseName.includes('short');
-          return {
-            id: `gh-${idx}-${f.sha.slice(0, 7)}`,
-            title: formatFilenameToTitle(f.name),
-            url: f.download_url,
-            thumbnail: imageMap[baseName] || '',
-            duration: isShort ? '0:60' : 'HD',
-            channel: `${owner}/${repo}`,
-            avatar: owner.slice(0, 2).toUpperCase(),
-            views: `${(f.size / (1024 * 1024)).toFixed(1)} MB`,
-            uploaded: branch,
-            category: isShort ? 'Shorts' : 'Tech',
-            isShort,
-            likes: 120 + idx * 15,
-            description: `Hosted on GitHub: ${f.html_url}\nRaw URL: ${f.download_url}`
-          };
-        });
 
         state.videos = loadedVideos;
         state.isGitHubSource = true;
@@ -960,6 +1077,7 @@
       } finally {
         fetchRepoBtn.disabled = false;
         fetchRepoBtn.textContent = 'Load Videos';
+        setLoadingScreen(false);
       }
     }
 
@@ -1006,14 +1124,14 @@
       renderCategoryChips();
       applyFilters();
 
-      // 1. Auto-load if GITHUB_CONFIG is populated
       if (GITHUB_CONFIG.owner && GITHUB_CONFIG.repo) {
         loadFromGitHub(GITHUB_CONFIG.owner, GITHUB_CONFIG.repo, GITHUB_CONFIG.branch, GITHUB_CONFIG.folder);
       } else {
-        // 2. Otherwise auto-detect GitHub Pages URL (username.github.io/repo)
         const detected = detectGitHubPagesRepo();
         if (detected) {
           loadFromGitHub(detected.owner, detected.repo, detected.branch, '');
+        } else {
+          setLoadingScreen(false);
         }
       }
     });
