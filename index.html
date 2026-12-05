@@ -135,8 +135,9 @@
 </head>
 <body class="bg-[#0f0f0f] text-[#f1f1f1] min-h-screen flex flex-col overflow-x-hidden">
 
-  <!-- Animated Ambient Background -->
+  <!-- Animated Ambient Background & GitHub background.png (45% opacity) -->
   <div class="ambient-bg" aria-hidden="true">
+    <img id="bgImage" src="background.png" alt="" class="w-full h-full object-cover opacity-45" onerror="this.style.display='none'" />
     <div class="ambient-orb ambient-orb-1"></div>
     <div class="ambient-orb ambient-orb-2"></div>
   </div>
@@ -281,8 +282,9 @@
           <!-- Left Main Column (~68% on desktop) -->
           <div class="w-full lg:w-[68%] flex flex-col">
             <!-- 16:9 Video Player -->
-            <div class="w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-lg border border-[#272727]">
+            <div class="w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-lg border border-[#272727] relative">
               <video id="mainVideoPlayer" class="w-full h-full object-contain" controls autoplay playsinline></video>
+              <iframe id="mainYoutubePlayer" class="w-full h-full hidden" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
             </div>
 
             <!-- Video Title -->
@@ -383,6 +385,7 @@
           <!-- Vertical 9:16 Player Container -->
           <div class="relative h-full aspect-[9/16] max-w-[92vw] bg-black rounded-2xl overflow-hidden shadow-2xl border border-[#272727] flex items-center justify-center">
             <video id="shortsVideoPlayer" class="w-full h-full object-cover" loop playsinline controls></video>
+            <iframe id="shortsYoutubePlayer" class="w-full h-full hidden" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
 
             <!-- Bottom Overlay Info -->
             <div class="absolute bottom-0 left-0 right-14 p-4 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none">
@@ -487,18 +490,57 @@
   <!-- ==================== JAVASCRIPT ==================== -->
   <script>
     /**
+     * Add your YouTube Video IDs here.
+     * Set isShort: false for Long Videos (shows in Home/Video tab)
+     * Set isShort: true for Shorts (shows in Shorts tab)
+     */
+    const YOUTUBE_VIDEOS = [
+      {
+        youtubeId: 'dQw4w9WgXcQ',
+        title: 'Sample Long Video',
+        channel: 'My Channel',
+        category: 'Tech',
+        duration: '3:32',
+        isShort: false
+      },
+      {
+        youtubeId: 'aqz-KE-bpKQ',
+        title: 'Sample Short Video',
+        channel: 'My Channel',
+        category: 'Shorts',
+        duration: '0:60',
+        isShort: true
+      }
+    ];
+
+    /**
      * Hardcode your GitHub repository details here if you want the app
      * to automatically load your repo on startup. Leave owner/repo empty
-     * to use the built-in demo videos by default.
+     * to use YOUTUBE_VIDEOS or built-in demo videos by default.
      */
     const GITHUB_CONFIG = {
-      owner: 'Alviff',
-      repo: 'cumshots',
+      owner: '',
+      repo: '',
       branch: 'main',
       folder: ''
     };
 
-    const DEMO_VIDEOS = [];
+    const DEMO_VIDEOS = YOUTUBE_VIDEOS.map((v, idx) => ({
+      id: `yt-${idx}-${v.youtubeId}`,
+      youtubeId: v.youtubeId,
+      title: v.title,
+      url: `https://www.youtube.com/watch?v=${v.youtubeId}`,
+      thumbnail: `https://img.youtube.com/vi/${v.youtubeId}/hqdefault.jpg`,
+      duration: v.duration || (v.isShort ? '0:60' : 'HD'),
+      channel: v.channel || 'YouTube',
+      avatar: (v.channel || 'YT').slice(0, 2).toUpperCase(),
+      views: 'YouTube',
+      uploaded: v.isShort ? 'Short' : 'Video',
+      category: v.isShort ? 'Shorts' : (v.category || 'Tech'),
+      isShort: Boolean(v.isShort),
+      likes: 120 + idx * 15,
+      description: `YouTube Video: https://www.youtube.com/watch?v=${v.youtubeId}`
+    }));
 
     const CATEGORIES = ['All', 'Gaming', 'Music', 'Education', 'Shorts', 'Tech', 'Coding'];
 
@@ -538,6 +580,7 @@
 
     // Watch View Elements
     const mainVideoPlayer = document.getElementById('mainVideoPlayer');
+    const mainYoutubePlayer = document.getElementById('mainYoutubePlayer');
     const watchTitle = document.getElementById('watchTitle');
     const watchAvatar = document.getElementById('watchAvatar');
     const watchChannel = document.getElementById('watchChannel');
@@ -558,6 +601,7 @@
 
     // Shorts View Elements
     const shortsVideoPlayer = document.getElementById('shortsVideoPlayer');
+    const shortsYoutubePlayer = document.getElementById('shortsYoutubePlayer');
     const shortsAvatar = document.getElementById('shortsAvatar');
     const shortsChannel = document.getElementById('shortsChannel');
     const shortsTitle = document.getElementById('shortsTitle');
@@ -581,6 +625,7 @@
     const toastEl = document.getElementById('toast');
     const loadingScreen = document.getElementById('loadingScreen');
     const loadingScreenText = document.getElementById('loadingScreenText');
+    const bgImage = document.getElementById('bgImage');
 
     // ==================== UTILITIES ====================
     function setLoadingScreen(visible, text = 'Loading videos...') {
@@ -649,6 +694,7 @@
     function applyFilters() {
       const q = state.searchQuery.toLowerCase().trim();
       state.filteredVideos = state.videos.filter(v => {
+        if (v.isShort) return false; // Keep Shorts in the Shorts tab only
         const matchesCat = state.activeCategory === 'All' || v.category.toLowerCase() === state.activeCategory.toLowerCase();
         const matchesQuery = !q || v.title.toLowerCase().includes(q) || v.channel.toLowerCase().includes(q) || v.category.toLowerCase().includes(q);
         return matchesCat && matchesQuery;
@@ -704,14 +750,25 @@
       if (!video) return;
 
       shortsVideoPlayer.pause();
+      shortsYoutubePlayer.src = '';
       shortsView.classList.add('hidden');
       state.currentVideo = video;
       homeView.classList.add('hidden');
       watchView.classList.remove('hidden');
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
-      mainVideoPlayer.src = video.url;
-      mainVideoPlayer.play().catch(() => {});
+      if (video.youtubeId) {
+        mainVideoPlayer.pause();
+        mainVideoPlayer.classList.add('hidden');
+        mainYoutubePlayer.classList.remove('hidden');
+        mainYoutubePlayer.src = `https://www.youtube.com/embed/${video.youtubeId}?autoplay=1&rel=0`;
+      } else {
+        mainYoutubePlayer.src = '';
+        mainYoutubePlayer.classList.add('hidden');
+        mainVideoPlayer.classList.remove('hidden');
+        mainVideoPlayer.src = video.url;
+        mainVideoPlayer.play().catch(() => {});
+      }
 
       watchTitle.textContent = video.title;
       watchAvatar.textContent = video.avatar;
@@ -750,7 +807,7 @@
 
     function renderSidePlaylist() {
       sidePlaylist.innerHTML = '';
-      const list = state.videos.filter(v => !state.currentVideo || v.id !== state.currentVideo.id);
+      const list = state.videos.filter(v => !v.isShort && (!state.currentVideo || v.id !== state.currentVideo.id));
       playlistCount.textContent = `${list.length} videos`;
 
       list.forEach(video => {
@@ -819,8 +876,10 @@
     function showHomeView() {
       mainVideoPlayer.pause();
       mainVideoPlayer.removeAttribute('src');
+      mainYoutubePlayer.src = '';
       shortsVideoPlayer.pause();
       shortsVideoPlayer.removeAttribute('src');
+      shortsYoutubePlayer.src = '';
       watchView.classList.add('hidden');
       shortsView.classList.add('hidden');
       homeView.classList.remove('hidden');
@@ -836,6 +895,7 @@
     function showShortsView() {
       mainVideoPlayer.pause();
       mainVideoPlayer.removeAttribute('src');
+      mainYoutubePlayer.src = '';
       homeView.classList.add('hidden');
       watchView.classList.add('hidden');
       shortsView.classList.remove('hidden');
@@ -849,8 +909,18 @@
       state.currentShortIndex = (idx + shorts.length) % shorts.length;
       const video = shorts[state.currentShortIndex];
 
-      shortsVideoPlayer.src = video.url;
-      shortsVideoPlayer.play().catch(() => {});
+      if (video.youtubeId) {
+        shortsVideoPlayer.pause();
+        shortsVideoPlayer.classList.add('hidden');
+        shortsYoutubePlayer.classList.remove('hidden');
+        shortsYoutubePlayer.src = `https://www.youtube.com/embed/${video.youtubeId}?autoplay=1&loop=1&playlist=${video.youtubeId}&rel=0`;
+      } else {
+        shortsYoutubePlayer.src = '';
+        shortsYoutubePlayer.classList.add('hidden');
+        shortsVideoPlayer.classList.remove('hidden');
+        shortsVideoPlayer.src = video.url;
+        shortsVideoPlayer.play().catch(() => {});
+      }
       shortsAvatar.textContent = video.avatar;
       shortsChannel.textContent = `@${video.channel.replace(/\s+/g, '')}`;
       shortsTitle.textContent = video.title;
@@ -1064,6 +1134,10 @@
         state.videos = loadedVideos;
         state.isGitHubSource = true;
         state.repoLabel = `${owner}/${repo}${cleanFolder ? '/' + cleanFolder : ''}`;
+        if (bgImage) {
+          bgImage.style.display = '';
+          bgImage.src = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/background.png`;
+        }
         sidebarRepoStatus.textContent = `Repo: ${owner}/${repo}`;
         repoBannerText.textContent = `Loaded ${loadedVideos.length} videos from ${state.repoLabel}`;
         repoBanner.classList.remove('hidden');
