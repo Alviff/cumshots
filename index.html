@@ -634,6 +634,90 @@
       renderSidePlaylist();
     }
 
+    function updateLikeUI() {
+      if (!state.currentVideo) return;
+      const isLiked = state.likedIds.has(state.currentVideo.id);
+      likeCount.textContent = formatNumber((state.currentVideo.likes || 100) + (isLiked ? 1 : 0));
+      likeBtn.classList.toggle('text-blue-400', isLiked);
+    }
+
+    function updateSubscribeUI() {
+      if (!state.currentVideo) return;
+      const isSub = state.subscribedChannels.has(state.currentVideo.channel);
+      subscribeBtn.textContent = isSub ? 'Subscribed' : 'Subscribe';
+      subscribeBtn.className = isSub
+        ? 'ml-2 px-4 py-2 rounded-full bg-[#272727] text-[#f1f1f1] hover:bg-[#3f3f3f] text-xs sm:text-sm font-semibold transition-colors'
+        : 'ml-2 px-4 py-2 rounded-full bg-[#f1f1f1] text-[#0f0f0f] hover:bg-white/90 text-xs sm:text-sm font-semibold transition-colors';
+    }
+
+    function renderSidePlaylist() {
+      sidePlaylist.innerHTML = '';
+      const list = state.videos.filter(v => !state.currentVideo || v.id !== state.currentVideo.id);
+      playlistCount.textContent = `${list.length} videos`;
+
+      list.forEach(video => {
+        const item = document.createElement('div');
+        item.className = 'flex gap-2.5 cursor-pointer group p-1.5 rounded-xl hover:bg-[#272727] transition-colors';
+        item.addEventListener('click', () => openWatchView(video.id));
+
+        const thumbHtml = video.thumbnail
+          ? `<img src="${video.thumbnail}" alt="${video.title}" loading="lazy" class="w-full h-full object-cover" />`
+          : `<video src="${video.url}#t=1" preload="metadata" muted class="w-full h-full object-cover"></video>`;
+
+        item.innerHTML = `
+          <div class="relative w-36 aspect-video bg-[#272727] rounded-lg overflow-hidden shrink-0">
+            ${thumbHtml}
+            <span class="absolute bottom-1 right-1 bg-black/80 text-white text-[10px] font-semibold px-1 py-0.5 rounded">
+              ${video.duration || 'HD'}
+            </span>
+          </div>
+          <div class="flex flex-col min-w-0 justify-center">
+            <h4 class="text-xs sm:text-sm font-semibold text-[#f1f1f1] line-clamp-2 group-hover:text-white leading-snug">
+              ${video.title}
+            </h4>
+            <p class="text-[11px] text-[#aaaaaa] mt-1 truncate">${video.channel}</p>
+            <p class="text-[11px] text-[#aaaaaa]">${video.views}</p>
+          </div>
+        `;
+        sidePlaylist.appendChild(item);
+      });
+    }
+
+    likeBtn.addEventListener('click', () => {
+      if (!state.currentVideo) return;
+      if (state.likedIds.has(state.currentVideo.id)) {
+        state.likedIds.delete(state.currentVideo.id);
+      } else {
+        state.likedIds.add(state.currentVideo.id);
+      }
+      updateLikeUI();
+    });
+
+    subscribeBtn.addEventListener('click', () => {
+      if (!state.currentVideo) return;
+      if (state.subscribedChannels.has(state.currentVideo.channel)) {
+        state.subscribedChannels.delete(state.currentVideo.channel);
+      } else {
+        state.subscribedChannels.add(state.currentVideo.channel);
+      }
+      updateSubscribeUI();
+    });
+
+    shareBtn.addEventListener('click', () => {
+      if (!state.currentVideo) return;
+      const tempInput = document.createElement('input');
+      tempInput.value = state.currentVideo.url;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast('Video link copied to clipboard!');
+      } catch (err) {
+        showToast('Could not copy link.');
+      }
+      document.body.removeChild(tempInput);
+    });
+
     function showHomeView() {
       mainVideoPlayer.pause();
       mainVideoPlayer.removeAttribute('src');
@@ -789,7 +873,15 @@
       const cleanFolder = folder.replace(/^\/+|\/+$/g, '');
       const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${cleanFolder}${branch ? `?ref=${branch}` : ''}`;
       const res = await fetch(apiUrl);
-      if (!res.ok) return [];
+      if (!res.ok) {
+        if (res.status === 403) {
+          throw new Error('GitHub API rate limit exceeded. Please try again later.');
+        }
+        if (res.status === 404 && cleanFolder === '') {
+          throw new Error('Repository not found or Private. Check branch/visibility.');
+        }
+        return [];
+      }
       const data = await res.json();
       return Array.isArray(data) ? data.map(f => ({ ...f, _folder: cleanFolder })) : [];
     }
